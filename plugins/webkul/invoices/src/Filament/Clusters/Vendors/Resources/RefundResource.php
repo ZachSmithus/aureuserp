@@ -6,7 +6,6 @@ use Webkul\Invoice\Filament\Clusters\Vendors;
 use Webkul\Invoice\Filament\Clusters\Vendors\Resources\RefundResource\Pages;
 use Filament\Tables\Table;
 use Webkul\Account\Filament\Clusters\Customer\Resources\InvoiceResource as BaseInvoiceResource;
-use Webkul\Invoice\Filament\Clusters\Customer\Resources\InvoiceResource;
 
 class RefundResource extends BaseInvoiceResource
 {
@@ -33,7 +32,7 @@ class RefundResource extends BaseInvoiceResource
 
     public static function table(Table $table): Table
     {
-        return InvoiceResource::table($table);
+        return BaseInvoiceResource::table($table);
     }
 
     public static function getPages(): array
