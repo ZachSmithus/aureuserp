@@ -195,7 +195,7 @@
 
                                                 @if (app(\Webkul\Purchase\Settings\ProductSettings::class)->enable_uom)
                                                     <td>
-                                                        {{ $item->lot?->name }}
+                                                        {{ $item->uom?->name }}
                                                     </td>
                                                 @endif
 
