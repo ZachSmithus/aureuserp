@@ -50,7 +50,7 @@ class SendEmailAction extends Action
                 Forms\Components\RichEditor::make('message')
                     ->label(__('purchases::filament/clusters/orders/resources/order/actions/send-email.form.fields.message'))
                     ->required()
-                    ->default("<p>Dear {$this->getRecord()->partner->name} <br><br>Here is in attachment a request for quotation <strong>{$this->getRecord()->name}</strong> from My Company.
+                    ->default("<p>Dear {$this->getRecord()->partner->name} <br><br>Here is in attachment a request for quotation <strong>{$this->getRecord()->name}</strong>.
                             
                             <br><br>
                             
@@ -110,6 +110,16 @@ class SendEmailAction extends Action
                     ]);
                 });
 
+                $message = $record->addMessage([
+                    'body' => $data['message'],
+                    'type'=>'comment',
+                ]);
+
+                $record->addAttachments(
+                    [$pdfPath],
+                    ['message_id' => $message->id],
+                );
+
                 Storage::delete($pdfPath);
 
                 $livewire->updateForm();
@@ -121,15 +131,15 @@ class SendEmailAction extends Action
                     ->send();
             })
             ->color(fn (): string => $this->getRecord()->state === OrderState::DRAFT ? 'primary' : 'gray')
-            ->hidden(fn () => in_array($this->getRecord()->state, [
-                OrderState::DONE,
-                OrderState::CANCELED,
+            ->visible(fn () => in_array($this->getRecord()->state, [
+                OrderState::DRAFT,
+                OrderState::SENT,
             ]));
     }
 
     private function generatePdf($record)
     {
-        $pdfPath = 'Purchase Order-'.str_replace('/', '_', $record->name).'.pdf';
+        $pdfPath = 'Request for Quotation-'.str_replace('/', '_', $record->name).'.pdf';
 
         if (! Storage::exists($pdfPath)) {
             $pdf = PDF::loadView('purchases::filament.clusters.orders.orders.actions.print-quotation', [

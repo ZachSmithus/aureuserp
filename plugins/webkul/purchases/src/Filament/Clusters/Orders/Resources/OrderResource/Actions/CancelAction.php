@@ -22,6 +22,7 @@ class CancelAction extends Action
         $this
             ->label(__('purchases::filament/clusters/orders/resources/order/actions/cancel.label'))
             ->color('gray')
+            ->requiresConfirmation()
             ->action(function (Order $record, Component $livewire): void {
                 $record->update([
                     'state' => OrderState::CANCELED,
