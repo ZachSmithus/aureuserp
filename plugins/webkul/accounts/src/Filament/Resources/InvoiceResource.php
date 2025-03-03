@@ -26,7 +26,6 @@ use Webkul\Account\Livewire\InvoiceSummary;
 use Webkul\Account\Models\Move as AccountMove;
 use Webkul\Account\Models\MoveLine;
 use Webkul\Account\Models\Partner;
-use Webkul\Account\Models\Tax;
 use Webkul\Field\Filament\Forms\Components\ProgressStepper;
 use Webkul\Invoice\Models\Product;
 use Webkul\Invoice\Settings;
@@ -207,7 +206,7 @@ class InvoiceResource extends Resource
                                             ->preload()
                                             ->label(__('Incoterm')),
                                         Forms\Components\TextInput::make('incoterm_location')
-                                            ->label(__('Incoterm Address')),
+                                            ->label(__('Incoterm Location')),
                                         Forms\Components\Select::make('preferred_payment_method_line_id')
                                             ->relationship('paymentMethodLine', 'name')
                                             ->preload()
@@ -896,8 +895,6 @@ class InvoiceResource extends Resource
 
     private static function calculateLineTotals(Forms\Set $set, Forms\Get $get): void
     {
-        $calculationService = app(MoveLineCalculationService::class);
-
         $lineData = [
             'product_id'     => $get('product_id'),
             'price_unit'     => $get('price_unit'),
@@ -908,6 +905,8 @@ class InvoiceResource extends Resource
             'price_tax'      => $get('price_tax'),
             'price_total'    => $get('price_total'),
         ];
+
+        $calculationService = app(MoveLineCalculationService::class);
 
         $updatedLineData = $calculationService->calculateLineTotals($lineData);
 
