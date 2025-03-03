@@ -126,6 +126,7 @@ class CreditNoteAction extends Action
         $record->lines->each(function (MoveLine $line) use ($newMove, $record) {
             $newMoveLine = $line->replicate();
 
+            $newMoveLine->display_type = 'product';
             $newMoveLine->parent_state = $record->state;
             $newMoveLine->reference = $record->reference;
             $newMoveLine->move_name = null;
