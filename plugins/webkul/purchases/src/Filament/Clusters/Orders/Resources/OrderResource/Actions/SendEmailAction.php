@@ -3,16 +3,18 @@
 namespace Webkul\Purchase\Filament\Clusters\Orders\Resources\OrderResource\Actions;
 
 use Filament\Actions\Action;
-use Webkul\Purchase\Enums;
+use Webkul\Purchase\Enums\OrderState;
+use Filament\Notifications\Notification;
 use Filament\Forms;
 use Webkul\Account\Models\Partner;
 use Livewire\Component;
-use Webkul\Purchase\Models\Order;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use Webkul\Purchase\Mail\VendorPurchaseOrderMail;
+use Webkul\Purchase\Models\Order;
+use Illuminate\Support\Facades\URL;
 
 class SendEmailAction extends Action
 {
@@ -27,8 +29,19 @@ class SendEmailAction extends Action
 
         $userName = Auth::user()->name;
 
+        $acceptRespondUrl = URL::signedRoute('purchases.quotations.respond', [
+            'order' => $this->getRecord()->id,
+            'action' => 'accept',
+        ]);
+
+        $declineRespondUrl = URL::signedRoute('purchases.quotations.respond', [
+            'order' => $this->getRecord()->id,
+            'action' => 'decline',
+        ]);
+
         $this
             ->label(__('purchases::filament/clusters/orders/resources/order/actions/send-email.label'))
+            ->label(fn () => $this->getRecord()->state === OrderState::DRAFT ? __('purchases::filament/clusters/orders/resources/order/actions/send-email.label') : __('purchases::filament/clusters/orders/resources/order/actions/send-email.resend-label'))
             ->form([
                 Forms\Components\Select::make('vendors')
                     ->label(__('purchases::filament/clusters/orders/resources/order/actions/send-email.form.fields.to'))
@@ -48,7 +61,7 @@ class SendEmailAction extends Action
                 Forms\Components\RichEditor::make('message')
                     ->label(__('purchases::filament/clusters/orders/resources/order/actions/send-email.form.fields.message'))
                     ->required()
-                    ->default("<p>Dear {$this->getRecord()->partner->name} <br><br>Here is in attachment a request for quotation <strong>{$this->getRecord()->name}</strong> from My Company.
+                    ->default("<p>Dear {$this->getRecord()->partner->name} <br><br>Here is in attachment a request for quotation <strong>{$this->getRecord()->name}</strong>.
                             
                             <br><br>
                             
@@ -56,9 +69,9 @@ class SendEmailAction extends Action
                             
                             <br><br>
                             
-                            <a href=\"http://localhost:8069/my/purchase/8?access_token={$this->getRecord()->access_token}\">Accept</a>
+                            <a href=\"{$acceptRespondUrl}\">Accept</a>
                             
-                            <a href=\"http://localhost:8069/my/purchase/8?access_token={$this->getRecord()->access_token}\">Decline</a>
+                            <a href=\"{$declineRespondUrl}\">Decline</a>
                             
                             <br><br>
                             
@@ -78,34 +91,66 @@ class SendEmailAction extends Action
                     ->downloadable()
                     ->openable(),
             ])
-            ->action(function (array $data, $record, Component $livewire) {
+            ->action(function (array $data, Order $record, Component $livewire) {
                 $pdfPath = $this->generatePdf($record);
 
                 foreach ($data['vendors'] as $vendorId) {
                     $vendor = Partner::find($vendorId);
 
                     if ($vendor?->email) {
-                        Mail::to($vendor->email)->send(new VendorPurchaseOrderMail($data['subject'], $data['message'], $pdfPath));
+                        try {
+                            Mail::to($vendor->email)->send(new VendorPurchaseOrderMail($data['subject'], $data['message'], $pdfPath));
+                        } catch (\Exception $e) {
+                            Notification::make()
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
                     }
                 }
 
                 $record->update([
-                    'state' => Enums\OrderState::SENT,
+                    'state' => OrderState::SENT,
                 ]);
+
+                $record->lines->each(function ($line) {
+                    $line->update([
+                        'state' => OrderState::SENT,
+                    ]);
+                });
+
+                $message = $record->addMessage([
+                    'body' => $data['message'],
+                    'type'=>'comment',
+                ]);
+
+                $record->addAttachments(
+                    [$pdfPath],
+                    ['message_id' => $message->id],
+                );
 
                 Storage::delete($pdfPath);
 
                 $livewire->updateForm();
+
+                Notification::make()
+                    ->title(__('purchases::filament/clusters/orders/resources/order/actions/send-email.action.notification.success.title'))
+                    ->body(__('purchases::filament/clusters/orders/resources/order/actions/send-email.action.notification.success.body'))
+                    ->success()
+                    ->send();
             })
-            ->hidden(fn () => in_array($this->getRecord()->state, [
-                Enums\OrderState::DONE,
-                Enums\OrderState::CANCELED,
+            ->color(fn (): string => $this->getRecord()->state === OrderState::DRAFT ? 'primary' : 'gray')
+            ->visible(fn () => in_array($this->getRecord()->state, [
+                OrderState::DRAFT,
+                OrderState::SENT,
             ]));
     }
 
     private function generatePdf($record)
     {
-        $pdfPath = 'Purchase Order-'.str_replace('/', '_', $record->name).'.pdf';
+        $pdfPath = 'Request for Quotation-'.str_replace('/', '_', $record->name).'.pdf';
 
         if (! Storage::exists($pdfPath)) {
             $pdf = PDF::loadView('purchases::filament.clusters.orders.orders.actions.print-quotation', [
