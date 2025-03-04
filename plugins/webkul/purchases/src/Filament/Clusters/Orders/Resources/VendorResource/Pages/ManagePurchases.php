@@ -2,32 +2,37 @@
 
 namespace Webkul\Purchase\Filament\Clusters\Orders\Resources\VendorResource\Pages;
 
-use Filament\Forms\Form;
 use Filament\Resources\Pages\ManageRelatedRecords;
+use Filament\Tables;
 use Filament\Tables\Table;
-use Webkul\Partner\Filament\Resources\AddressResource;
 use Webkul\Purchase\Filament\Clusters\Orders\Resources\VendorResource;
+use Webkul\Purchase\Filament\Clusters\Orders\Resources\QuotationResource;
 
 class ManagePurchases extends ManageRelatedRecords
 {
     protected static string $resource = VendorResource::class;
 
-    protected static string $relationship = 'addresses';
+    protected static string $relationship = 'orders';
 
-    protected static ?string $navigationIcon = 'heroicon-o-map-pin';
+    protected static ?string $navigationIcon = 'heroicon-o-document-check';
 
     public static function getNavigationLabel(): string
     {
-        return __('partners::filament/resources/partner/pages/manage-purchases.title');
-    }
-
-    public function form(Form $form): Form
-    {
-        return AddressResource::form($form);
+        return __('purchases::filament/clusters/orders/resources/vendor/pages/manage-purchases.navigation.title');
     }
 
     public function table(Table $table): Table
     {
-        return AddressResource::table($table);
+        return QuotationResource::table($table)
+            ->modifyQueryUsing(fn ($query) => $query->where('partner_id', $this->record->getKey()))
+            ->actions([
+                Tables\Actions\ViewAction::make()
+                    ->url(fn ($record) => QuotationResource::getUrl('view', ['record' => $record]))
+                    ->openUrlInNewTab(false),
+                
+                Tables\Actions\EditAction::make()
+                    ->url(fn ($record) => QuotationResource::getUrl('edit', ['record' => $record]))
+                    ->openUrlInNewTab(false),
+            ]);
     }
 }
