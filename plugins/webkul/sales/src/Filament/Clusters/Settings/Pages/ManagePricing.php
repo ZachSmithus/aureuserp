@@ -49,6 +49,9 @@ class ManagePricing extends SettingsPage
                 Forms\Components\Toggle::make('enable_discount')
                     ->label(__('Discounts'))
                     ->helperText(__('Apply discounts to sales order line items.')),
+                Forms\Components\Toggle::make('enable_margin')
+                    ->label(__('Margins'))
+                    ->helperText(__('Show margins on orders.')),
             ]);
     }
 }
