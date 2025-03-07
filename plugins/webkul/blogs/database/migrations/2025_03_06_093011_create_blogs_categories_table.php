@@ -14,7 +14,9 @@ return new class extends Migration
         Schema::create('blogs_categories', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->text('content')->nullable();
+            $table->text('sub_title')->nullable();
+            $table->string('slug')->unique();
+            $table->string('image')->nullable();
             $table->string('meta_title')->nullable();
             $table->string('meta_keywords')->nullable();
             $table->text('meta_description')->nullable();
@@ -23,7 +25,8 @@ return new class extends Migration
                 ->nullable()
                 ->constrained('users')
                 ->nullOnDelete();
-
+            
+            $table->softDeletes();
             $table->timestamps();
         });
     }
